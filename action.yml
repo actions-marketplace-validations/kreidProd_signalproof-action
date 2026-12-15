@@ -1,0 +1,46 @@
+name: "SignalProof Checkout Tracker & PCI 4.0.1 Check"
+description: "Scan a live ecommerce checkout for pre-consent trackers, post-GPC requests, and unhashed PCI DSS 4.0.1 scripts."
+author: "Reboot Media LLC"
+branding:
+  icon: "shield"
+  color: "blue"
+inputs:
+  domain:
+    description: "Storefront domain to scan (e.g. yourstore.com)"
+    required: true
+  fail-on-exposure:
+    description: "Exit nonzero if pre-consent trackers, post-GPC trackers, or unhashed scripts are observed"
+    required: false
+    default: "false"
+  api-base:
+    description: "SignalProof control-plane API base URL"
+    required: false
+    default: "https://reports.rebootmedia.us"
+outputs:
+  report-url:
+    description: "Private /r/rpt_<token> link to unlock the full Fix Pack & SHA-256 CSV"
+    value: ${{ steps.scan.outputs.report-url }}
+  grade:
+    description: "Observed checkout exposure grade"
+    value: ${{ steps.scan.outputs.grade }}
+  pre-consent-trackers:
+    description: "Count of trackers observed firing before consent"
+    value: ${{ steps.scan.outputs.pre-consent-trackers }}
+  post-gpc-trackers:
+    description: "Count of trackers observed firing after opt-out / Sec-GPC: 1"
+    value: ${{ steps.scan.outputs.post-gpc-trackers }}
+  missing-sri-count:
+    description: "Count of checkout scripts missing SRI integrity hashes"
+    value: ${{ steps.scan.outputs.missing-sri-count }}
+runs:
+  using: "composite"
+  steps:
+    - name: Run SignalProof Checkout Scan
+      id: scan
+      shell: bash
+      run: |
+        FLAG=""
+        if [ "${{ inputs.fail-on-exposure }}" = "true" ]; then
+          FLAG="--fail-on-exposure"
+        fi
+        npx -y signalproof-scan@latest "${{ inputs.domain }}" --api-base "${{ inputs.api-base }}" $FLAG
